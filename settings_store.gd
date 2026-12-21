@@ -4,7 +4,7 @@ class_name SettingsStore
 # Saved to user://save.json on the device. Only known keys are kept.
 const PATH := "user://save.json"
 const TMP_NAME := "save.json.tmp"
-const VERSION := 2
+const VERSION := 3
 
 const DEFAULTS := {
 	"version": VERSION,
@@ -13,6 +13,8 @@ const DEFAULTS := {
 	"ball": "off_white",
 	"effects": "full",
 	"haptics": true,
+	"music": true,
+	"tutorial_seen": false,
 	"best": {"simple": 0, "hard": 0},
 }
 
@@ -26,54 +28,69 @@ static func load_settings() -> Dictionary:
 	if not FileAccess.file_exists(PATH):
 		return DEFAULTS.duplicate(true)
 
-	var file := FileAccess.open(PATH, FileAccess.READ)
+	var file: FileAccess = FileAccess.open(PATH, FileAccess.READ)
 	if file == null:
 		GameLog.warning("Could not open save file, using defaults")
 		return DEFAULTS.duplicate(true)
 
-	var parsed = JSON.parse_string(file.get_as_text())
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
 	if not (parsed is Dictionary):
 		GameLog.warning("Save file was not valid JSON, using defaults")
 		return DEFAULTS.duplicate(true)
 
-	return sanitize(parsed)
+	return sanitize(parsed as Dictionary)
 
 # Keep only known keys, fix wrong types, and fill gaps from defaults.
 # Anything that can't be fixed falls back to its default.
 static func sanitize(data: Dictionary) -> Dictionary:
-	var result := DEFAULTS.duplicate(true)
-	result.version = VERSION
-	result.mode = _pick(data.get("mode"), VALID_MODES, DEFAULTS.mode)
-	result.controls = _pick(data.get("controls"), VALID_CONTROLS, DEFAULTS.controls)
-	result.ball = _pick(data.get("ball"), VALID_BALLS, DEFAULTS.ball)
-	result.effects = _pick(data.get("effects"), VALID_EFFECTS, DEFAULTS.effects)
-	result.haptics = bool(data.get("haptics", DEFAULTS.haptics))
+	var result: Dictionary = DEFAULTS.duplicate(true)
+	result["version"] = VERSION
+	result["mode"] = _pick(data.get("mode"), VALID_MODES, String(DEFAULTS["mode"]))
+	result["controls"] = _pick(data.get("controls"), VALID_CONTROLS, String(DEFAULTS["controls"]))
+	result["ball"] = _pick(data.get("ball"), VALID_BALLS, String(DEFAULTS["ball"]))
+	result["effects"] = _pick(data.get("effects"), VALID_EFFECTS, String(DEFAULTS["effects"]))
+	result["haptics"] = _pick_bool(data.get("haptics"), bool(DEFAULTS["haptics"]))
+	result["music"] = _pick_bool(data.get("music"), bool(DEFAULTS["music"]))
+	result["tutorial_seen"] = _pick_bool(data.get("tutorial_seen"), bool(DEFAULTS["tutorial_seen"]))
 
-	var best = data.get("best")
+	var best: Variant = data.get("best")
 	if best is Dictionary:
-		for mode in VALID_MODES:
-			result.best[mode] = maxi(0, int(best.get(mode, 0)))
+		var best_dict: Dictionary = best as Dictionary
+		var out_best: Dictionary = result["best"]
+		for mode_item: Variant in VALID_MODES:
+			var mode: String = String(mode_item)
+			var raw_score: Variant = best_dict.get(mode, 0)
+			if raw_score is int or raw_score is float:
+				out_best[mode] = maxi(0, int(raw_score))
+			else:
+				out_best[mode] = 0
 	return result
 
 # Use the value only if it's a string from the valid list
-static func _pick(value, valid: Array, fallback: String) -> String:
+static func _pick(value: Variant, valid: Array, fallback: String) -> String:
 	if value is String and valid.has(value):
-		return value
+		return value as String
+	return fallback
+
+# Use the value only if it's a boolean
+static func _pick_bool(value: Variant, fallback: bool) -> bool:
+	if value is bool:
+		return value as bool
 	return fallback
 
 # Write to a temp file first, then swap it in.
 # A crash mid-write can't leave a half-written save behind.
 static func save_settings(data: Dictionary) -> bool:
-	var clean := sanitize(data)
-	var file := FileAccess.open("user://" + TMP_NAME, FileAccess.WRITE)
+	var clean: Dictionary = sanitize(data)
+	var file: FileAccess = FileAccess.open("user://" + TMP_NAME, FileAccess.WRITE)
 	if file == null:
 		GameLog.error("Could not write save file")
 		return false
 	file.store_string(JSON.stringify(clean, "\t"))
 	file.close()
 
-	var dir := DirAccess.open("user://")
+	var dir: DirAccess = DirAccess.open("user://")
 	if dir == null:
 		GameLog.error("Could not open user folder to save")
 		return false

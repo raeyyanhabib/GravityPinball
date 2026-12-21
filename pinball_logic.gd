@@ -5,20 +5,64 @@ class_name PinballLogic
 
 # Scroll speed. Score S = T*O/5, driver = (T+S)/2, speed rises from base to top as driver reaches cap.
 static func speed_for(time_played: float, obstacles: int, base: float, top: float, cap: float) -> float:
-	var score := (time_played * float(obstacles)) / 5.0
-	var driver := (time_played + score) / 2.0
-	var factor := clampf(driver / cap, 0.0, 1.0)
+	var score: float = (time_played * float(obstacles)) / 5.0
+	var driver: float = (time_played + score) / 2.0
+	var factor: float = clampf(driver / maxf(1.0, cap), 0.0, 1.0)
 	return lerpf(base, top, factor)
+
+# Normalized progress from base speed to max speed (0..1)
+static func speed_ratio(speed: float, base: float, top: float) -> float:
+	return clampf((speed - base) / maxf(1.0, top - base), 0.0, 1.0)
+
+# Dynamic trail length scaled by speed (0 in low effects)
+static func trail_length_for_speed(speed: float, max_speed: float, min_len: int, max_len: int, low_effects: bool) -> int:
+	if low_effects:
+		return 0
+	var t: float = clampf(speed / maxf(1.0, max_speed), 0.0, 1.0)
+	return int(round(lerpf(float(min_len), float(max_len), t)))
+
+# Scales break-free hold slightly shorter at high scroll speeds so pins stay fair
+static func effective_break_hold(base_hold: float, scroll_speed: float, base_speed: float, max_speed: float, min_hold: float) -> float:
+	var t: float = speed_ratio(scroll_speed, base_speed, max_speed)
+	return lerpf(base_hold, min_hold, t)
+
+# Consecutive star combo counter
+static func next_combo(combo: int, combo_timer: float) -> int:
+	if combo > 0 and combo_timer > 0.0:
+		return combo + 1
+	return 1
+
+# Auto-kick flipper launch velocity (inward and upward)
+static func flipper_kick_velocity(is_left: bool, kick_x: float, kick_y: float) -> Vector2:
+	return Vector2(kick_x if is_left else -kick_x, -kick_y)
+
+# Bumper radial bounce velocity with a slight upward bias so balls stay active
+static func bumper_bounce_velocity(ball_pos: Vector2, bumper_pos: Vector2, bounce_speed: float) -> Vector2:
+	var dir: Vector2 = ball_pos - bumper_pos
+	if dir.length_squared() <= 0.0001:
+		dir = Vector2.UP
+	else:
+		dir = dir.normalized()
+	dir.y = minf(dir.y, -0.25)
+	return dir.normalized() * bounce_speed
+
+# Readable label for a gravity zone value
+static func zone_name(g: float) -> String:
+	if g <= 0.2:
+		return "FLOATY"
+	if g >= 0.4:
+		return "HEAVY"
+	return "NORMAL"
 
 # Seconds until the bar carries the ball off the top
 static func escape_window(ball_y: float, speed: float) -> float:
 	if speed <= 0.0:
 		return INF
-	return ball_y / speed
+	return maxf(0.0, ball_y / speed)
 
 # Stuck = the ball moves with the bar. Bars move up at bar_speed.
 static func is_stuck_motion(ball_velocity: Vector2, bar_speed: float, threshold: float) -> bool:
-	var relative := ball_velocity + Vector2(0.0, bar_speed)
+	var relative: Vector2 = ball_velocity + Vector2(0.0, bar_speed)
 	return relative.length() < threshold
 
 # The wedge timer only grows while every condition holds. Otherwise it resets.
@@ -30,7 +74,7 @@ static func next_wedge_timer(timer: float, delta: float, touching: bool, stuck: 
 static func should_pin(timer: float, wedge_time: float) -> bool:
 	return timer >= wedge_time
 
-# Break-free timer grows while the player holds a flipper or hard tilt
+# Break-free timer grows while the player holds a hard tilt or steer button
 static func next_break_timer(timer: float, delta: float, breaking: bool) -> float:
 	if breaking:
 		return timer + delta
@@ -55,7 +99,7 @@ static func rows_to_fill(lowest_y: float, screen_h: float, chunk_h: float) -> Ar
 	var ys: Array = []
 	if is_inf(lowest_y):
 		return ys
-	var y := lowest_y
+	var y: float = lowest_y
 	while y < screen_h:
 		y += chunk_h
 		ys.append(y)
@@ -63,7 +107,9 @@ static func rows_to_fill(lowest_y: float, screen_h: float, chunk_h: float) -> Ar
 
 # Gravity for the chunk containing y. zones is an array of {"y": float, "g": float}.
 static func gravity_at(y: float, zones: Array, chunk_h: float, default_g: float) -> float:
-	for z in zones:
-		if y >= z["y"] and y < z["y"] + chunk_h:
-			return z["g"]
+	for z_item: Variant in zones:
+		var z: Dictionary = z_item as Dictionary
+		var zy: float = float(z["y"])
+		if y >= zy and y < zy + chunk_h:
+			return float(z["g"])
 	return default_g
