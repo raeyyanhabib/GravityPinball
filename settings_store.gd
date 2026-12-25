@@ -4,7 +4,7 @@ class_name SettingsStore
 # Saved to user://save.json on the device. Only known keys are kept.
 const PATH := "user://save.json"
 const TMP_NAME := "save.json.tmp"
-const VERSION := 3
+const VERSION := 4
 
 const DEFAULTS := {
 	"version": VERSION,
@@ -15,6 +15,7 @@ const DEFAULTS := {
 	"haptics": true,
 	"music": true,
 	"tutorial_seen": false,
+	"best_speed": 90.0,
 	"best": {"simple": 0, "hard": 0},
 }
 
@@ -53,6 +54,7 @@ static func sanitize(data: Dictionary) -> Dictionary:
 	result["haptics"] = _pick_bool(data.get("haptics"), bool(DEFAULTS["haptics"]))
 	result["music"] = _pick_bool(data.get("music"), bool(DEFAULTS["music"]))
 	result["tutorial_seen"] = _pick_bool(data.get("tutorial_seen"), bool(DEFAULTS["tutorial_seen"]))
+	result["best_speed"] = _pick_float(data.get("best_speed"), 0.0, 1000.0, float(DEFAULTS["best_speed"]))
 
 	var best: Variant = data.get("best")
 	if best is Dictionary:
@@ -77,6 +79,12 @@ static func _pick(value: Variant, valid: Array, fallback: String) -> String:
 static func _pick_bool(value: Variant, fallback: bool) -> bool:
 	if value is bool:
 		return value as bool
+	return fallback
+
+# Use the value only if it's numeric, clamped to [min_v, max_v]
+static func _pick_float(value: Variant, min_v: float, max_v: float, fallback: float) -> float:
+	if value is int or value is float:
+		return clampf(float(value), min_v, max_v)
 	return fallback
 
 # Write to a temp file first, then swap it in.

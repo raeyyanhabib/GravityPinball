@@ -32,6 +32,39 @@ static func next_combo(combo: int, combo_timer: float) -> int:
 		return combo + 1
 	return 1
 
+# Escalating combo tier for color and visual emphasis (0..4)
+static func combo_tier(combo: int) -> int:
+	if combo < 2:
+		return 0
+	if combo == 2:
+		return 1
+	if combo == 3:
+		return 2
+	if combo == 4:
+		return 3
+	return 4
+
+# Pitch multiplier rising smoothly as a star combo grows
+static func combo_pitch(combo: int) -> float:
+	return clampf(1.0 + float(maxi(0, combo - 1)) * 0.08, 1.0, 1.6)
+
+# True when the ball passes inside a gap closely brushing either bar edge
+static func is_near_miss(ball_x: float, ball_radius: float, gap_x: float, gap_w: float, margin: float) -> bool:
+	if ball_x <= gap_x or ball_x >= gap_x + gap_w:
+		return false
+	var left_clear: float = (ball_x - ball_radius) - gap_x
+	var right_clear: float = (gap_x + gap_w) - (ball_x + ball_radius)
+	var closest: float = minf(left_clear, right_clear)
+	return closest >= 0.0 and closest <= margin
+
+# Returns the first milestone crossed between prev_speed and new_speed, or -1.0
+static func speed_milestone_crossed(prev_speed: float, new_speed: float, milestones: Array) -> float:
+	for m_item: Variant in milestones:
+		var m: float = float(m_item)
+		if prev_speed < m and new_speed >= m:
+			return m
+	return -1.0
+
 # Auto-kick flipper launch velocity (inward and upward)
 static func flipper_kick_velocity(is_left: bool, kick_x: float, kick_y: float) -> Vector2:
 	return Vector2(kick_x if is_left else -kick_x, -kick_y)

@@ -38,25 +38,40 @@ func _draw() -> void:
 		pts.append(Vector2(cos(a), sin(a)) * r)
 
 	if kind == "clear":
-		# Ghost extra-life star: faint emerald fill with crisp pulsing outline + ring
+		# Ghost extra-life star: hollow outline + pulsing ring + center plus (+) for accessibility
 		draw_arc(Vector2.ZERO, OUTER + 6.0, 0.0, TAU, 24, Color(c.r, c.g, c.b, 0.38 * pulse), 2.0)
 		draw_colored_polygon(pts, Color(c.r, c.g, c.b, CLEAR_FILL_ALPHA * pulse))
 		var ghost: PackedVector2Array = pts.duplicate()
 		ghost.append(pts[0])
 		draw_polyline(ghost, Color(c.r, c.g, c.b, pulse), 2.5)
+		var arm: float = 6.0
+		var plus_col: Color = Color(c.r, c.g, c.b, pulse)
+		draw_line(Vector2(-arm, 0.0), Vector2(arm, 0.0), plus_col, 2.5)
+		draw_line(Vector2(0.0, -arm), Vector2(0.0, arm), plus_col, 2.5)
 		return
 
 	if kind == "black":
-		# Danger halo ring so hazards never read like safe collectibles
+		# Hazard star: pulsing red danger ring + center X mark so colour isn't the only cue
 		var ring_r: float = OUTER + 6.0 + 3.0 * sin(time * BLINK_SPEED * 1.4)
-		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 24, Color(DANGER.r, DANGER.g, DANGER.b, 0.65 * pulse), 2.5)
-		draw_colored_polygon(pts, Color(c.r, c.g, c.b, 0.95))
+		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 24, Color(DANGER.r, DANGER.g, DANGER.b, 0.7 * pulse), 2.5)
+		draw_colored_polygon(pts, Color(c.r, c.g, c.b, 0.96))
 		var outline: PackedVector2Array = pts.duplicate()
 		outline.append(pts[0])
-		draw_polyline(outline, Color(OUTLINE.r, OUTLINE.g, OUTLINE.b, 0.9), 2.2)
+		draw_polyline(outline, Color(OUTLINE.r, OUTLINE.g, OUTLINE.b, 0.92), 2.2)
+		var x_arm: float = 5.5
+		var x_col: Color = Color(OUTLINE.r, OUTLINE.g, OUTLINE.b, 0.95)
+		draw_line(Vector2(-x_arm, -x_arm), Vector2(x_arm, x_arm), x_col, 2.4)
+		draw_line(Vector2(-x_arm, x_arm), Vector2(x_arm, -x_arm), x_col, 2.4)
 		return
 
-	# White or gold collectible star with subtle inner gleam
+	# White or gold collectible star: diamond inner glint for gold, round gleam for white
 	c.a = pulse
 	draw_colored_polygon(pts, c)
-	draw_circle(Vector2.ZERO, INNER * 0.5, Color(1.0, 1.0, 1.0, 0.55 * pulse))
+	if kind == "gold":
+		var dr: float = INNER * 0.65
+		var diamond: PackedVector2Array = PackedVector2Array([
+			Vector2(0.0, -dr), Vector2(dr, 0.0), Vector2(0.0, dr), Vector2(-dr, 0.0)
+		])
+		draw_colored_polygon(diamond, Color(1.0, 1.0, 1.0, 0.65 * pulse))
+	else:
+		draw_circle(Vector2.ZERO, INNER * 0.45, Color(1.0, 1.0, 1.0, 0.55 * pulse))

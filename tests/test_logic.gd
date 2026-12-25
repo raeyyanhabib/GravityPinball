@@ -80,6 +80,20 @@ func _test_new_helpers() -> void:
 	_check(PinballLogic.zone_name(0.15) == "FLOATY", "zone_name floaty")
 	_check(PinballLogic.zone_name(0.3) == "NORMAL", "zone_name normal")
 	_check(PinballLogic.zone_name(0.5) == "HEAVY", "zone_name heavy")
+	_check(PinballLogic.combo_tier(1) == 0, "combo_tier < 2")
+	_check(PinballLogic.combo_tier(2) == 1, "combo_tier 2")
+	_check(PinballLogic.combo_tier(3) == 2, "combo_tier 3")
+	_check(PinballLogic.combo_tier(4) == 3, "combo_tier 4")
+	_check(PinballLogic.combo_tier(7) == 4, "combo_tier >= 5")
+	_check(_near(PinballLogic.combo_pitch(1), 1.0), "combo_pitch base")
+	_check(PinballLogic.combo_pitch(3) > PinballLogic.combo_pitch(2), "combo_pitch rises")
+	_check(_near(PinballLogic.combo_pitch(20), 1.6), "combo_pitch capped")
+	_check(PinballLogic.is_near_miss(132.0, 22.0, 100.0, 200.0, 20.0), "near_miss left edge")
+	_check(PinballLogic.is_near_miss(268.0, 22.0, 100.0, 200.0, 20.0), "near_miss right edge")
+	_check(not PinballLogic.is_near_miss(200.0, 22.0, 100.0, 200.0, 20.0), "near_miss center not close")
+	_check(not PinballLogic.is_near_miss(90.0, 22.0, 100.0, 200.0, 20.0), "near_miss outside gap")
+	_check(_near(PinballLogic.speed_milestone_crossed(148.0, 152.0, [150.0, 225.0]), 150.0), "milestone crossed")
+	_check(_near(PinballLogic.speed_milestone_crossed(160.0, 170.0, [150.0, 225.0]), -1.0), "no milestone crossed")
 
 func _test_settings_sanitize() -> void:
 	var dirty: Dictionary = {
@@ -90,6 +104,7 @@ func _test_settings_sanitize() -> void:
 		"haptics": "yes",
 		"music": false,
 		"tutorial_seen": true,
+		"best_speed": 1200.5,
 		"best": {"simple": -50, "hard": 123.7, "extra": 99},
 		"unknown_key": "drop_me",
 	}
@@ -102,6 +117,9 @@ func _test_settings_sanitize() -> void:
 	_check(bool(clean["haptics"]) == true, "non-bool haptics falls back")
 	_check(bool(clean["music"]) == false, "bool music preserved")
 	_check(bool(clean["tutorial_seen"]) == true, "bool tutorial_seen preserved")
+	_check(_near(float(clean["best_speed"]), 1000.0), "best_speed clamped to max")
+	var clean_bad_speed: Dictionary = SettingsStore.sanitize({"best_speed": "fast"})
+	_check(_near(float(clean_bad_speed["best_speed"]), 90.0), "non-numeric best_speed falls back")
 	var best: Dictionary = clean["best"]
 	_check(int(best["simple"]) == 0, "negative best clamped to 0")
 	_check(int(best["hard"]) == 123, "float best cast to int")

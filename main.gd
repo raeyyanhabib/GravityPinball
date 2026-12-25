@@ -12,13 +12,15 @@ const FLIPPER_PIVOT_X := 195.0
 const BALL_START := Vector2(540.0, 400.0)
 const PARK_POS := Vector2(-500.0, -500.0)   # where the ball waits while a menu is open
 const DEFAULT_GRAVITY := 0.3
-const HUD_MARGIN := 30.0
-const PAUSE_BTN_SIZE := Vector2(190.0, 90.0)
-const MENU_W := 760.0                       # main, settings, and result cards
-const PAUSE_W := 520.0                      # translucent pause card
-const TUTORIAL_W := 820.0                   # first-run tutorial card
+const HUD_MARGIN := 32.0
+const PAUSE_BTN_SIZE := Vector2(152.0, 84.0)
+const SPEED_BAR_W := 240.0
+const SPEED_BAR_H := 8.0
+const MENU_W := 740.0                       # main, settings, and result cards
+const PAUSE_W := 500.0                      # soft pause card
+const TUTORIAL_W := 780.0                   # compact how-to-play card
 const RAIL_W := 10.0                        # mechanical side rail width
-const DOT_GRID_STEP := 80.0                 # background grid spacing
+const DOT_GRID_STEP := 80.0                 # subtle background grid spacing
 const APRON_TOP_Y := 1530.0                 # bottom guide ramps funnel to flippers
 const APRON_END_X := 186.0
 const APRON_END_Y := 1694.0
@@ -29,15 +31,15 @@ const FONT_BOLD_PATH := "res://redaction50bold.ttf"
 const MUSIC_PATH := "res://music/loop.ogg"
 const BumperScript := preload("res://bumper.gd")
 
-# ---- Visual style ----
+# ---- Visual style (one colour, one meaning) ----
 const BG_COLOR := "#0b0e17"
 const ZONE_COLORS := {0.15: "#2fb3a6", 0.3: "#3b82f6", 0.5: "#f04e5a"}   # floaty, normal, heavy
 const BAR_COLOR := "#3b82f6"
-const TEAL := Color("#4fd1c5")
-const AMBER := Color("#f6ad55")
-const GOLD := Color("#f6c343")
-const RED := Color("#e53e3e")
-const GREEN := Color("#68d391")
+const TEAL := Color("#4fd1c5")              # flippers, speed meter, interactive cues
+const AMBER := Color("#f6ad55")             # stuck/pin warnings & high combo
+const GOLD := Color("#f6c343")              # score milestones, bests, near-miss
+const RED := Color("#e53e3e")               # danger & life loss
+const GREEN := Color("#68d391")             # extra life ghost star
 const GLOW_COLOR := Color(0.9, 0.24, 0.24)
 const GLOW_HEIGHT := 64.0
 const GLOW_RANGE := 520.0
@@ -49,8 +51,16 @@ const BTN_HOVER := Color("#1f2740")
 const BTN_PRESSED := Color("#0e1322")
 const BTN_BORDER := Color("#2a3350")
 const CARD_BG := Color(0.05, 0.07, 0.12, 0.94)
-const HUD_BG := Color(0.04, 0.06, 0.10, 0.78)
 const BAR_RADIUS := 8
+
+# ---- Timing and transitions (short, eased) ----
+const CARD_FADE_S := 0.22
+const FLASH_S := 0.30
+const CRITICAL_FLASH_S := 0.25
+const MILESTONE_BAND_S := 0.30
+const POPUP_S := 0.75
+const HINT_SHOW_S := 3.5
+const RESULT_GUARD_MS := 350
 
 # ---- Quality ----
 const LOW_FPS := 40.0                       # below this for LOW_FPS_SECONDS, switch to low effects
@@ -60,23 +70,27 @@ const LOW_FPS_SECONDS := 3.0
 const BASE_SPEED := 90.0
 const MAX_SPEED := 360.0
 const DRIVER_CAP := 180.0
+const SPEED_MILESTONES := [150.0, 225.0, 300.0, 360.0]
 
-# ---- Score, stars, and bumpers ----
+# ---- Score, stars, bumpers, and near-miss ----
 const SPEED_SCORE_RATE := 0.1               # points per (px/s) per second
-const STAR_CHANCE := 0.65                   # chance each star slot is filled
-const STARS_PER_CHUNK := 2                  # star slots per chunk
-const STAR_CLEARANCE := 30.0                # minimum distance from any bar
+const STAR_CHANCE := 0.65
+const STARS_PER_CHUNK := 2
+const STAR_CLEARANCE := 30.0
 const STAR_WHITE := 20.0
 const STAR_GOLD := 50.0
-const STAR_BLACK := 50.0                    # subtracted on hit, and costs a life
-const STAR_CLEAR_BONUS := 30.0              # bonus when already at max lives
-const PICK_RADIUS := 44.0                   # ball-to-star pickup distance
-const BUMPER_CHANCE := 0.45                 # chance a chunk gets a pop-bumper
+const STAR_BLACK := 50.0
+const STAR_CLEAR_BONUS := 30.0
+const PICK_RADIUS := 44.0
+const BUMPER_CHANCE := 0.45
 const BUMPER_POINTS := 15.0
-const BUMPER_CLEARANCE := 58.0              # clearance from bars for bumper spawn
-const BUMPER_BOUNCE_SPEED := 640.0          # px/s radial bounce off a bumper
-const COMBO_WINDOW := 3.0                   # seconds between pickups to keep combo
-const BEST_SAVE_SECONDS := 2.0              # throttle best-score writes during play
+const BUMPER_CLEARANCE := 58.0
+const BUMPER_BOUNCE_SPEED := 640.0
+const NEAR_MISS_MARGIN := 20.0              # px from bar edge for a "CLOSE" reward
+const NEAR_MISS_POINTS := 10.0
+const NEAR_MISS_COOLDOWN := 0.7
+const COMBO_WINDOW := 3.0
+const BEST_SAVE_SECONDS := 2.0
 const SIMPLE_MAX_LIVES := 3
 const HARD_MAX_LIVES := 1
 
@@ -86,8 +100,8 @@ const TILT_FULL := 4.0
 const TILT_SMOOTH := 0.15
 const STEER_LEFT_RECT := Rect2(0.0, 1440.0, 300.0, 220.0)
 const STEER_RIGHT_RECT := Rect2(780.0, 1440.0, 300.0, 220.0)
-const FLIPPER_KICK_X := 240.0               # px/s inward push on auto-kick
-const FLIPPER_KICK_Y := 760.0               # px/s upward kick on auto-kick
+const FLIPPER_KICK_X := 240.0
+const FLIPPER_KICK_Y := 760.0
 
 # ---- Collision layers ----
 const LAYER_WORLD := 1
@@ -105,10 +119,10 @@ const KICK_SPEED := 260.0
 const GRACE_TIME := 1.2
 const LIFE_COOLDOWN := 1.0
 
-# ---- Bar hit sound and feedback ----
+# ---- Sound and feedback ----
 const HIT_SOUND_COOLDOWN := 0.25
 const HIT_SOUND_MIN_SPEED := 80.0
-const SHAKE_DECAY := 34.0
+const SHAKE_DECAY := 38.0
 const TAP_DEBOUNCE_MS := 180
 
 const BALL_STYLES := ["off_white", "silver", "black", "white"]
@@ -119,12 +133,12 @@ var settings: Dictionary = {}
 # ---- Game state ----
 var state: String = "menu"                  # "menu", "play", or "paused"
 var screen: String = "main"                 # "main", "settings", "tutorial", "result", "pause", "none"
-var tutorial_return: String = "main"        # "play", "main", or "settings"
 var lives: int = 3
 var max_lives: int = 3
 var time_played: float = 0.0
-var obstacles_passed: int = 0               # drives the speed formula
+var obstacles_passed: int = 0
 var current_scroll_speed: float = BASE_SPEED
+var prev_scroll_speed: float = BASE_SPEED
 var score: float = 0.0
 var run_start_best: int = 0
 var new_best_shown: bool = false
@@ -133,17 +147,20 @@ var best_save_timer: float = 0.0
 var combo: int = 0
 var max_combo: int = 0
 var combo_timer: float = 0.0
+var near_miss_cooldown: float = 0.0
 var active_gravity: float = DEFAULT_GRAVITY
 var auto_low: bool = false
 var slow_time: float = 0.0
 var top_inset: float = 0.0
+var result_shown_ms: int = 0
 
 # ---- Runtime ----
 var camera: Camera2D
 var shake_strength: float = 0.0
 var ball: Ball
 var chunks: Array = []
-var chunk_bars: Array = []                  # Rect2 list for the chunk being built
+var chunk_bars: Array = []
+var chunk_rows: Array = []                  # {"y", "gap_x", "gap_w", "checked"}
 var left_flipper: Flipper
 var right_flipper: Flipper
 var tilt_smoothed: float = 0.0
@@ -154,7 +171,7 @@ var grace_timer: float = 0.0
 var break_timer: float = 0.0
 var life_cooldown: float = 0.0
 var hit_timer: float = 0.0
-var sfx_players: Dictionary = {}            # sound name -> AudioStreamPlayer
+var sfx_players: Dictionary = {}
 var music_player: AudioStreamPlayer
 var menu_buttons: Array = []                # [{"button": Button, "callback": Callable, "screen": String}]
 var font_regular: FontFile
@@ -164,40 +181,42 @@ var ui_theme: Theme
 # ---- Layers and overlays ----
 var fx_layer: CanvasLayer
 var flash_rect: ColorRect
+var milestone_band: ColorRect
 var hud_layer: CanvasLayer
-var hud_panel: PanelContainer
+var hud_root: Control
 var score_label: Label
 var best_hud_label: Label
 var new_badge_label: Label
 var lives_label: Label
-var zone_label: Label
 var speed_fill: ColorRect
+var speed_ghost_mark: ColorRect
 var status_stack: VBoxContainer
 var combo_label: Label
 var warning_label: Label
 var hint_label: Label
+var first_run_hint: Label
+var hint_tween: Tween
 var pause_btn: Button
 
 var ui_layer: CanvasLayer
 var dim_rect: ColorRect
 var center_box: CenterContainer
-var cards: Dictionary = {}                  # screen name -> PanelContainer
+var cards: Dictionary = {}
 
 # ---- Dynamic card controls ----
 var main_best_label: Label
-var main_mode_label: Label
 var settings_mode_btn: Button
 var settings_controls_btn: Button
 var settings_ball_btn: Button
 var settings_effects_btn: Button
 var settings_haptics_btn: Button
 var settings_music_btn: Button
-var tutorial_action_btn: Button
 var result_title_label: Label
 var result_score_label: Label
 var result_best_label: Label
 var result_badge_label: Label
 var result_meta_label: Label
+var result_menu_btn: Button
 
 func _ready() -> void:
 	randomize()
@@ -238,6 +257,13 @@ func _ready() -> void:
 	_build_hud()
 	_build_ui()
 	_show_screen("main")
+
+# Shared cubic ease-out tween helper for consistent UI/FX motion
+func _ease_tween() -> Tween:
+	var tw: Tween = create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_OUT)
+	return tw
 
 # Camera anchored top-left so shake offsets cleanly around (0, 0)
 func _setup_camera() -> void:
@@ -299,9 +325,14 @@ func _apply_primary_style(b: Button) -> void:
 	b.add_theme_stylebox_override("pressed", _btn_style(ACCENT.darkened(0.18), ACCENT, 18))
 
 func _apply_soft_style(b: Button) -> void:
-	b.add_theme_stylebox_override("normal", _btn_style(Color(0.1, 0.13, 0.2, 0.55), Color(0.35, 0.42, 0.58, 0.55), 18))
-	b.add_theme_stylebox_override("hover", _btn_style(Color(0.14, 0.18, 0.29, 0.72), Color(0.4, 0.48, 0.65, 0.65), 18))
-	b.add_theme_stylebox_override("pressed", _btn_style(Color(0.06, 0.08, 0.14, 0.78), ACCENT, 18))
+	b.add_theme_stylebox_override("normal", _btn_style(Color(0.08, 0.11, 0.18, 0.44), Color(0.32, 0.40, 0.56, 0.48), 22))
+	b.add_theme_stylebox_override("hover", _btn_style(Color(0.12, 0.16, 0.26, 0.65), Color(0.38, 0.48, 0.65, 0.62), 22))
+	b.add_theme_stylebox_override("pressed", _btn_style(Color(0.05, 0.07, 0.13, 0.75), ACCENT, 22))
+
+func _apply_subtle_style(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _btn_style(Color(0.09, 0.11, 0.17, 0.65), BTN_BORDER, 18))
+	b.add_theme_stylebox_override("hover", _btn_style(Color(0.14, 0.16, 0.24, 0.8), RED.darkened(0.2), 18))
+	b.add_theme_stylebox_override("pressed", _btn_style(BTN_PRESSED, RED, 18))
 
 func _panel_style(bg: Color, border: Color, radius: int, pad_x: float, pad_y: float) -> StyleBoxFlat:
 	var s: StyleBoxFlat = StyleBoxFlat.new()
@@ -328,7 +359,7 @@ func _bar_style(color: Color) -> StyleBoxFlat:
 	s.shadow_offset = Vector2(0, 3)
 	return s
 
-# Full-screen color flash overlay (life lost, extra life, new best)
+# Full-screen color flash & top speed milestone band
 func _build_flash_layer() -> void:
 	fx_layer = CanvasLayer.new()
 	fx_layer.layer = 5
@@ -340,18 +371,27 @@ func _build_flash_layer() -> void:
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fx_layer.add_child(flash_rect)
 
+	milestone_band = ColorRect.new()
+	milestone_band.position = Vector2(0.0, 0.0)
+	milestone_band.size = Vector2(W, 22.0)
+	milestone_band.color = Color(TEAL.r, TEAL.g, TEAL.b, 0.0)
+	milestone_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(milestone_band)
+
 # Procedural SFX players so multiple sounds can overlap cleanly
 func _build_sounds() -> void:
 	sfx_players = {
 		"pin": _make_player(Sfx.tone(440.0, 880.0, 0.15)),
 		"break": _make_player(Sfx.tone(660.0, 990.0, 0.12)),
 		"life": _make_player(Sfx.tone(320.0, 120.0, 0.35)),
-		"over": _make_player(Sfx.tone(260.0, 60.0, 0.8)),
-		"click": _make_player(Sfx.tone(1200.0, 1100.0, 0.04, 0.2)),
+		"over": _make_player(Sfx.tone(260.0, 60.0, 0.7)),
+		"click": _make_player(Sfx.tone(1200.0, 1100.0, 0.04, 0.18)),
 		"star": _make_player(Sfx.tone(880.0, 1320.0, 0.12)),
+		"near": _make_player(Sfx.tone(1040.0, 1520.0, 0.08, 0.16)),
 		"hit": _make_player(Sfx.tone(200.0, 150.0, 0.05, 0.16)),
 		"kick": _make_player(Sfx.tone(300.0, 660.0, 0.10, 0.24)),
-		"bumper": _make_player(Sfx.tone(520.0, 980.0, 0.09, 0.26)),
+		"bumper": _make_player(Sfx.tone(520.0, 980.0, 0.09, 0.24)),
+		"milestone": _make_player(Sfx.arpeggio([440.0, 659.25, 880.0], 0.05, 0.2)),
 		"extra_life": _make_player(Sfx.arpeggio([523.25, 659.25, 783.99, 1046.5], 0.06, 0.25)),
 		"new_best": _make_player(Sfx.arpeggio([587.33, 739.99, 880.0, 1174.66], 0.07, 0.24)),
 	}
@@ -363,12 +403,13 @@ func _make_player(stream: AudioStream) -> AudioStreamPlayer:
 	add_child(p)
 	return p
 
-func _play(sound: String) -> void:
+func _play(sound: String, pitch: float = 1.0) -> void:
 	if sfx_players.has(sound):
 		var p: AudioStreamPlayer = sfx_players[sound] as AudioStreamPlayer
+		p.pitch_scale = pitch
 		p.play()
 
-# Load optional background music loop gracefully without failing if missing
+# Load optional background music loop gracefully (validates OggS header first)
 func _build_music() -> void:
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = -10.0
@@ -393,16 +434,13 @@ func _build_music() -> void:
 	if stream == null:
 		GameLog.info("No playable Ogg Vorbis music stream at %s" % MUSIC_PATH)
 		return
-	if stream is AudioStreamOggVorbis:
-		(stream as AudioStreamOggVorbis).loop = true
 	music_player.stream = stream
 	_sync_music()
 
 func _sync_music() -> void:
 	if music_player == null or music_player.stream == null:
 		return
-	var enabled: bool = bool(settings["music"])
-	if not enabled:
+	if not bool(settings["music"]):
 		music_player.stop()
 		return
 	if state == "paused":
@@ -412,126 +450,130 @@ func _sync_music() -> void:
 		if not music_player.playing:
 			music_player.play()
 
-# Redesigned HUD: dominant score, lives dots, zone pill, speed meter, and top-right pause
+# Clean, box-free floating HUD: Score + Best + Speed ghost bar (top-left), Lives (top-right), Pause (thumb zone)
 func _build_hud() -> void:
 	hud_layer = CanvasLayer.new()
 	hud_layer.layer = 2
 	add_child(hud_layer)
 
-	hud_panel = PanelContainer.new()
-	hud_panel.theme = ui_theme
-	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_panel.add_theme_stylebox_override("panel", _panel_style(HUD_BG, BTN_BORDER, 18, 22, 14))
-	hud_panel.position = Vector2(HUD_MARGIN, HUD_MARGIN + top_inset)
-	hud_panel.custom_minimum_size = Vector2(360.0, 0.0)
-	hud_panel.visible = false
-	hud_layer.add_child(hud_panel)
+	hud_root = Control.new()
+	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.visible = false
+	hud_layer.add_child(hud_root)
 
-	var col: VBoxContainer = VBoxContainer.new()
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 6)
-	hud_panel.add_child(col)
+	# Top-left floating stack: dominant score, subtle best, sleek speed bar + ghost marker
+	var left_col: VBoxContainer = VBoxContainer.new()
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_col.position = Vector2(HUD_MARGIN, HUD_MARGIN + top_inset)
+	left_col.add_theme_constant_override("separation", 4)
+	hud_root.add_child(left_col)
 
-	score_label = Label.new()
-	score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	score_label.text = "0"
-	score_label.add_theme_font_size_override("font_size", 74)
-	score_label.add_theme_color_override("font_color", TEXT)
-	if font_bold != null:
-		score_label.add_theme_font_override("font", font_bold)
-	col.add_child(score_label)
+	score_label = _make_hud_label("0", 78, TEXT, true)
+	left_col.add_child(score_label)
 
 	var best_row: HBoxContainer = HBoxContainer.new()
 	best_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	best_row.add_theme_constant_override("separation", 12)
-	col.add_child(best_row)
+	best_row.add_theme_constant_override("separation", 10)
+	left_col.add_child(best_row)
 
-	best_hud_label = Label.new()
-	best_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	best_hud_label.text = "Best 0"
-	best_hud_label.add_theme_font_size_override("font_size", 28)
-	best_hud_label.add_theme_color_override("font_color", MUTED)
+	best_hud_label = _make_hud_label("BEST 0", 24, MUTED, false)
 	best_row.add_child(best_hud_label)
 
-	new_badge_label = Label.new()
-	new_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	new_badge_label.text = "NEW"
-	new_badge_label.add_theme_font_size_override("font_size", 24)
-	new_badge_label.add_theme_color_override("font_color", GOLD)
-	if font_bold != null:
-		new_badge_label.add_theme_font_override("font", font_bold)
+	new_badge_label = _make_hud_label("NEW", 22, GOLD, true)
 	new_badge_label.visible = false
 	best_row.add_child(new_badge_label)
 
-	var meta_row: HBoxContainer = HBoxContainer.new()
-	meta_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	meta_row.add_theme_constant_override("separation", 16)
-	col.add_child(meta_row)
+	var track_wrap: Control = Control.new()
+	track_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track_wrap.custom_minimum_size = Vector2(SPEED_BAR_W, SPEED_BAR_H + 8.0)
+	left_col.add_child(track_wrap)
 
-	lives_label = Label.new()
-	lives_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lives_label.add_theme_font_size_override("font_size", 28)
-	lives_label.add_theme_color_override("font_color", TEXT)
-	meta_row.add_child(lives_label)
-
-	zone_label = Label.new()
-	zone_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	zone_label.add_theme_font_size_override("font_size", 24)
-	zone_label.add_theme_color_override("font_color", ACCENT)
-	if font_bold != null:
-		zone_label.add_theme_font_override("font", font_bold)
-	meta_row.add_child(zone_label)
-
-	# Compact speed meter bar
 	var speed_track: ColorRect = ColorRect.new()
 	speed_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	speed_track.custom_minimum_size = Vector2(316.0, 10.0)
-	speed_track.color = Color(0.14, 0.18, 0.28, 0.9)
-	col.add_child(speed_track)
+	speed_track.position = Vector2(0.0, 4.0)
+	speed_track.size = Vector2(SPEED_BAR_W, SPEED_BAR_H)
+	speed_track.color = Color(0.18, 0.23, 0.34, 0.72)
+	track_wrap.add_child(speed_track)
 
 	speed_fill = ColorRect.new()
 	speed_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	speed_fill.size = Vector2(0.0, 10.0)
+	speed_fill.position = Vector2.ZERO
+	speed_fill.size = Vector2(0.0, SPEED_BAR_H)
 	speed_fill.color = TEAL
 	speed_track.add_child(speed_fill)
 
-	# Dynamic status stack centered below the top edge
+	# Thin ghost marker showing best speed ever reached
+	speed_ghost_mark = ColorRect.new()
+	speed_ghost_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speed_ghost_mark.position = Vector2(0.0, 0.0)
+	speed_ghost_mark.size = Vector2(3.0, SPEED_BAR_H + 8.0)
+	speed_ghost_mark.color = Color(GOLD.r, GOLD.g, GOLD.b, 0.9)
+	speed_ghost_mark.visible = false
+	track_wrap.add_child(speed_ghost_mark)
+
+	# Top-right floating life dots only
+	lives_label = _make_hud_label("", 34, TEXT, false)
+	lives_label.position = Vector2(W - HUD_MARGIN - 200.0, HUD_MARGIN + top_inset + 14.0)
+	lives_label.custom_minimum_size = Vector2(200.0, 0.0)
+	lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hud_root.add_child(lives_label)
+
+	# Dynamic status stack (hidden unless combo, stuck, or escape active)
 	status_stack = VBoxContainer.new()
 	status_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status_stack.position = Vector2(W * 0.5 - 260.0, HUD_MARGIN + top_inset + 205.0)
+	status_stack.position = Vector2(W * 0.5 - 260.0, HUD_MARGIN + top_inset + 150.0)
 	status_stack.custom_minimum_size = Vector2(520.0, 0.0)
-	status_stack.add_theme_constant_override("separation", 6)
-	hud_layer.add_child(status_stack)
+	status_stack.add_theme_constant_override("separation", 4)
+	hud_root.add_child(status_stack)
 
-	combo_label = _make_status_label(40, GOLD, true)
-	warning_label = _make_status_label(48, AMBER, true)
-	hint_label = _make_status_label(28, TEXT, false)
+	combo_label = _make_hud_label("", 36, GOLD, true)
+	combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	combo_label.visible = false
+	status_stack.add_child(combo_label)
 
+	warning_label = _make_hud_label("", 44, AMBER, true)
+	warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warning_label.visible = false
+	status_stack.add_child(warning_label)
+
+	hint_label = _make_hud_label("", 26, TEXT, false)
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.visible = false
+	status_stack.add_child(hint_label)
+
+	# Brief non-blocking first-run hint in lower playfield
+	first_run_hint = _make_hud_label("", 34, TEXT, true)
+	first_run_hint.position = Vector2(W * 0.5 - 320.0, 1210.0)
+	first_run_hint.custom_minimum_size = Vector2(640.0, 0.0)
+	first_run_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	first_run_hint.visible = false
+	hud_root.add_child(first_run_hint)
+
+	# Thumb-zone Pause button centered at the bottom, clear of both steer pads
 	pause_btn = Button.new()
 	pause_btn.theme = ui_theme
-	pause_btn.text = "PAUSE"
+	pause_btn.text = "II"
 	pause_btn.size = PAUSE_BTN_SIZE
-	pause_btn.position = Vector2(W - PAUSE_BTN_SIZE.x - HUD_MARGIN, HUD_MARGIN + top_inset)
+	pause_btn.position = Vector2(W * 0.5 - PAUSE_BTN_SIZE.x * 0.5, H - 118.0)
 	pause_btn.add_theme_font_size_override("font_size", 32)
+	_apply_soft_style(pause_btn)
 	pause_btn.pressed.connect(func() -> void: _fire_button(_pause_game))
-	pause_btn.visible = false
-	hud_layer.add_child(pause_btn)
+	hud_root.add_child(pause_btn)
 
-func _make_status_label(font_size: int, color: Color, bold: bool) -> Label:
+func _make_hud_label(text: String, font_size: int, color: Color, bold: bool) -> Label:
 	var l: Label = Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.9))
+	l.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.07, 0.92))
 	l.add_theme_constant_override("outline_size", 6)
 	if bold and font_bold != null:
 		l.add_theme_font_override("font", font_bold)
-	l.visible = false
-	status_stack.add_child(l)
 	return l
 
-# Unified centered card system for Main, Settings, Tutorial, Result, and Pause
+# Unified centered card system for Main, Settings, How to play, Result, and Soft Pause
 func _build_ui() -> void:
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 10
@@ -539,7 +581,7 @@ func _build_ui() -> void:
 
 	dim_rect = ColorRect.new()
 	dim_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim_rect.color = Color(0.03, 0.04, 0.08, 0.56)
+	dim_rect.color = Color(0.03, 0.04, 0.08, 0.52)
 	dim_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_layer.add_child(dim_rect)
 
@@ -585,9 +627,10 @@ func _make_card_button(parent: Control, text: String, width: float, height: floa
 	menu_buttons.append({"button": b, "callback": callback, "screen": screen_id})
 	return b
 
+# Streamlined main menu: Title, Best summary, Play / Settings / How to play only
 func _build_main_card() -> void:
-	var box: VBoxContainer = _make_card("main", MENU_W, CARD_BG, BTN_BORDER, 42.0, 44.0)
-	var bw: float = MENU_W - 84.0
+	var box: VBoxContainer = _make_card("main", MENU_W, CARD_BG, BTN_BORDER, 44.0, 48.0)
+	var bw: float = MENU_W - 88.0
 
 	var title: Label = Label.new()
 	title.text = "GRAVITY PINBALL"
@@ -597,30 +640,21 @@ func _build_main_card() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
-	var subtitle: Label = Label.new()
-	subtitle.text = "Tilt, bounce, and outrun the rising bars"
-	subtitle.add_theme_font_size_override("font_size", 28)
-	subtitle.add_theme_color_override("font_color", MUTED)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(subtitle)
-
-	main_mode_label = Label.new()
-	main_mode_label.add_theme_font_size_override("font_size", 28)
-	main_mode_label.add_theme_color_override("font_color", TEAL)
-	main_mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(main_mode_label)
-
-	var play_b: Button = _make_card_button(box, "Play", bw, 108.0, "main", _on_play_pressed)
-	_apply_primary_style(play_b)
-	_make_card_button(box, "Settings", bw, 94.0, "main", func() -> void: _show_screen("settings"))
-	_make_card_button(box, "How to play", bw, 94.0, "main", func() -> void: _open_tutorial("main"))
-	_make_card_button(box, "Quit", bw, 88.0, "main", func() -> void: get_tree().quit())
-
 	main_best_label = Label.new()
-	main_best_label.add_theme_font_size_override("font_size", 30)
+	main_best_label.add_theme_font_size_override("font_size", 28)
 	main_best_label.add_theme_color_override("font_color", MUTED)
 	main_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(main_best_label)
+
+	var spacer: Control = Control.new()
+	spacer.custom_minimum_size = Vector2(0.0, 8.0)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(spacer)
+
+	var play_b: Button = _make_card_button(box, "Play", bw, 112.0, "main", _begin_run)
+	_apply_primary_style(play_b)
+	_make_card_button(box, "Settings", bw, 94.0, "main", func() -> void: _show_screen("settings"))
+	_make_card_button(box, "How to play", bw, 94.0, "main", func() -> void: _show_screen("tutorial"))
 
 func _build_settings_card() -> void:
 	var box: VBoxContainer = _make_card("settings", MENU_W, CARD_BG, BTN_BORDER, 40.0, 38.0)
@@ -628,22 +662,24 @@ func _build_settings_card() -> void:
 
 	var title: Label = Label.new()
 	title.text = "SETTINGS"
-	title.add_theme_font_size_override("font_size", 56)
+	title.add_theme_font_size_override("font_size", 54)
 	if font_bold != null:
 		title.add_theme_font_override("font", font_bold)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
-	settings_mode_btn = _make_card_button(box, "", bw, 88.0, "settings", _on_mode)
-	settings_controls_btn = _make_card_button(box, "", bw, 88.0, "settings", _on_controls)
-	settings_ball_btn = _make_card_button(box, "", bw, 88.0, "settings", _on_ball)
-	settings_effects_btn = _make_card_button(box, "", bw, 88.0, "settings", _on_effects)
-	settings_haptics_btn = _make_card_button(box, "", bw, 88.0, "settings", _on_haptics)
-	settings_music_btn = _make_card_button(box, "", bw, 88.0, "settings", _on_music)
-	_make_card_button(box, "How to play", bw, 84.0, "settings", func() -> void: _open_tutorial("settings"))
+	settings_mode_btn = _make_card_button(box, "", bw, 84.0, "settings", _on_mode)
+	settings_controls_btn = _make_card_button(box, "", bw, 84.0, "settings", _on_controls)
+	settings_ball_btn = _make_card_button(box, "", bw, 84.0, "settings", _on_ball)
+	settings_effects_btn = _make_card_button(box, "", bw, 84.0, "settings", _on_effects)
+	settings_haptics_btn = _make_card_button(box, "", bw, 84.0, "settings", _on_haptics)
+	settings_music_btn = _make_card_button(box, "", bw, 84.0, "settings", _on_music)
 
 	var back_b: Button = _make_card_button(box, "Back", bw, 92.0, "settings", func() -> void: _show_screen("main"))
 	_apply_primary_style(back_b)
+
+	var quit_b: Button = _make_card_button(box, "Quit game", bw, 76.0, "settings", func() -> void: get_tree().quit())
+	_apply_subtle_style(quit_b)
 
 func _build_tutorial_card() -> void:
 	var box: VBoxContainer = _make_card("tutorial", TUTORIAL_W, CARD_BG, BTN_BORDER, 42.0, 40.0)
@@ -651,7 +687,7 @@ func _build_tutorial_card() -> void:
 
 	var title: Label = Label.new()
 	title.text = "HOW TO PLAY"
-	title.add_theme_font_size_override("font_size", 56)
+	title.add_theme_font_size_override("font_size", 54)
 	if font_bold != null:
 		title.add_theme_font_override("font", font_bold)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -662,27 +698,27 @@ func _build_tutorial_card() -> void:
 	body.add_theme_font_size_override("font_size", 30)
 	body.add_theme_color_override("font_color", TEXT)
 	body.text = (
-		"1. Tilt your phone (or use Buttons mode) to steer the ball.\n\n"
-		+ "2. Bottom flippers kick the ball up automatically on contact.\n\n"
-		+ "3. Stars: White +20, Gold +50, Black -50 and costs 1 life.\n"
-		+ "   Ghost green star restores +1 life (or +30 at full lives).\n\n"
-		+ "4. Bumpers launch the ball and give +15 bonus points.\n\n"
-		+ "5. Don't reach the top! If pinned on a bar, tilt hard to break free.\n\n"
-		+ "6. Zones change gravity: Teal floaty, Blue normal, Red heavy."
+		"• Tilt (or hold sides in Buttons mode) to steer.\n"
+		+ "• Flippers kick up automatically on contact.\n"
+		+ "• White star +20, Gold diamond +50, Bumper +15.\n"
+		+ "• Black × star: -50 and costs 1 life.\n"
+		+ "• Green + star: restores 1 life (+30 if full).\n"
+		+ "• Stay below the top. Tilt hard to break pins."
 	)
 	box.add_child(body)
 
-	tutorial_action_btn = _make_card_button(box, "Got it", bw, 98.0, "tutorial", _on_tutorial_done)
-	_apply_primary_style(tutorial_action_btn)
+	var back_b: Button = _make_card_button(box, "Back", bw, 94.0, "tutorial", func() -> void: _show_screen("main"))
+	_apply_primary_style(back_b)
 
+# Result card: calm reset vs celebratory new best, plus tap-anywhere instant restart
 func _build_result_card() -> void:
-	var box: VBoxContainer = _make_card("result", MENU_W, CARD_BG, BTN_BORDER, 42.0, 44.0)
-	var bw: float = MENU_W - 84.0
+	var box: VBoxContainer = _make_card("result", MENU_W, CARD_BG, BTN_BORDER, 44.0, 44.0)
+	var bw: float = MENU_W - 88.0
 
 	result_title_label = Label.new()
-	result_title_label.text = "GAME OVER"
-	result_title_label.add_theme_font_size_override("font_size", 62)
-	result_title_label.add_theme_color_override("font_color", AMBER)
+	result_title_label.text = "RUN OVER"
+	result_title_label.add_theme_font_size_override("font_size", 52)
+	result_title_label.add_theme_color_override("font_color", MUTED)
 	if font_bold != null:
 		result_title_label.add_theme_font_override("font", font_bold)
 	result_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -690,7 +726,7 @@ func _build_result_card() -> void:
 
 	result_score_label = Label.new()
 	result_score_label.text = "0"
-	result_score_label.add_theme_font_size_override("font_size", 96)
+	result_score_label.add_theme_font_size_override("font_size", 104)
 	result_score_label.add_theme_color_override("font_color", TEXT)
 	if font_bold != null:
 		result_score_label.add_theme_font_override("font", font_bold)
@@ -708,42 +744,50 @@ func _build_result_card() -> void:
 	box.add_child(result_badge_label)
 
 	result_best_label = Label.new()
-	result_best_label.add_theme_font_size_override("font_size", 34)
+	result_best_label.add_theme_font_size_override("font_size", 32)
 	result_best_label.add_theme_color_override("font_color", MUTED)
 	result_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(result_best_label)
 
 	result_meta_label = Label.new()
-	result_meta_label.add_theme_font_size_override("font_size", 28)
+	result_meta_label.add_theme_font_size_override("font_size", 26)
 	result_meta_label.add_theme_color_override("font_color", TEAL)
 	result_meta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(result_meta_label)
 
-	var again_b: Button = _make_card_button(box, "Play Again", bw, 104.0, "result", _begin_run)
+	var again_b: Button = _make_card_button(box, "Play Again", bw, 108.0, "result", _begin_run)
 	_apply_primary_style(again_b)
-	_make_card_button(box, "Main Menu", bw, 92.0, "result", func() -> void: _show_screen("main"))
+	result_menu_btn = _make_card_button(box, "Main Menu", bw, 88.0, "result", func() -> void: _show_screen("main"))
 
+	var tap_hint: Label = Label.new()
+	tap_hint.text = "Tap anywhere to restart"
+	tap_hint.add_theme_font_size_override("font_size", 24)
+	tap_hint.add_theme_color_override("font_color", Color(MUTED.r, MUTED.g, MUTED.b, 0.72))
+	tap_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(tap_hint)
+
+# Soft translucent pause card: only Resume and Quit to menu
 func _build_pause_card() -> void:
 	var box: VBoxContainer = _make_card(
-		"pause", PAUSE_W, Color(0.03, 0.05, 0.09, 0.42),
-		Color(0.32, 0.39, 0.54, 0.48), 36.0, 34.0)
+		"pause", PAUSE_W, Color(0.03, 0.05, 0.09, 0.36),
+		Color(0.32, 0.39, 0.54, 0.44), 36.0, 34.0)
 	var bw: float = PAUSE_W - 72.0
 
 	var heading: Label = Label.new()
 	heading.text = "PAUSED"
-	heading.add_theme_font_size_override("font_size", 52)
+	heading.add_theme_font_size_override("font_size", 50)
 	heading.add_theme_color_override("font_color", AMBER)
 	if font_bold != null:
 		heading.add_theme_font_override("font", font_bold)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(heading)
 
-	var resume_b: Button = _make_card_button(box, "Resume", bw, 90.0, "pause", _resume)
+	var resume_b: Button = _make_card_button(box, "Resume", bw, 92.0, "pause", _resume)
 	_apply_soft_style(resume_b)
-	var quit_b: Button = _make_card_button(box, "Quit to menu", bw, 90.0, "pause", _on_quit_run)
+	var quit_b: Button = _make_card_button(box, "Quit to menu", bw, 92.0, "pause", _on_quit_run)
 	_apply_soft_style(quit_b)
 
-# Show one card (or none during play) with optional fade-in
+# Show one card (or none during play) with consistent cubic ease-out fade
 func _show_screen(target: String) -> void:
 	screen = target
 	_refresh_menu_labels()
@@ -754,21 +798,24 @@ func _show_screen(target: String) -> void:
 
 	if target == "none":
 		ui_layer.visible = false
-		if hud_panel != null:
-			hud_panel.visible = true
+		if hud_root != null:
+			hud_root.visible = true
 		if pause_btn != null:
 			pause_btn.visible = true
 		return
 
 	state = "paused" if target == "pause" else "menu"
+	if target == "result":
+		result_shown_ms = Time.get_ticks_msec()
+
 	ui_layer.visible = true
-	if hud_panel != null:
-		hud_panel.visible = (target == "pause")
+	if hud_root != null:
+		hud_root.visible = (target == "pause")
 	if pause_btn != null:
 		pause_btn.visible = false
 	if status_stack != null:
 		status_stack.visible = false
-	dim_rect.color = Color(0.03, 0.04, 0.08, 0.30 if target == "pause" else 0.56)
+	dim_rect.color = Color(0.03, 0.04, 0.08, 0.30 if target == "pause" else 0.52)
 
 	if target != "pause" and camera != null:
 		camera.offset = Vector2.ZERO
@@ -777,8 +824,7 @@ func _show_screen(target: String) -> void:
 	if not _effects_low() and cards.has(target):
 		var active: PanelContainer = cards[target] as PanelContainer
 		active.modulate.a = 0.0
-		var tw: Tween = create_tween()
-		tw.tween_property(active, "modulate:a", 1.0, 0.2)
+		_ease_tween().tween_property(active, "modulate:a", 1.0, CARD_FADE_S)
 	elif cards.has(target):
 		(cards[target] as PanelContainer).modulate.a = 1.0
 
@@ -792,12 +838,7 @@ func _refresh_menu_labels() -> void:
 	var best_h: int = int(best_map["hard"])
 
 	if main_best_label != null:
-		main_best_label.text = "Best (Simple): %d    Best (Hard): %d" % [best_s, best_h]
-	if main_mode_label != null:
-		var lives_hint: String = "1 life" if mode == "hard" else "3 lives"
-		main_mode_label.text = "Mode: %s (%s)  |  %s" % [
-			mode.capitalize(), lives_hint,
-			"Tilt" if String(settings["controls"]) == "tilt" else "Buttons"]
+		main_best_label.text = "Best  Simple %d   Hard %d" % [best_s, best_h]
 	if settings_mode_btn != null:
 		settings_mode_btn.text = "Mode: %s (%s)" % [
 			mode.capitalize(), "1 life" if mode == "hard" else "3 lives"]
@@ -811,8 +852,22 @@ func _refresh_menu_labels() -> void:
 		settings_haptics_btn.text = "Haptics: %s" % ("On" if bool(settings["haptics"]) else "Off")
 	if settings_music_btn != null:
 		settings_music_btn.text = "Music: %s" % ("On" if bool(settings["music"]) else "Off")
-	if tutorial_action_btn != null:
-		tutorial_action_btn.text = "Got it — Play" if tutorial_return == "play" else "Back"
+
+# Brief non-blocking first-run hint instead of a modal text wall
+func _show_first_run_hint() -> void:
+	if first_run_hint == null:
+		return
+	if hint_tween != null and hint_tween.is_valid():
+		hint_tween.kill()
+	var ctl: String = String(settings["controls"])
+	first_run_hint.text = "TILT TO STEER\nFlippers kick on contact" if ctl == "tilt" else "HOLD SIDES TO STEER\nFlippers kick on contact"
+	first_run_hint.visible = true
+	first_run_hint.modulate.a = 0.0
+	hint_tween = _ease_tween()
+	hint_tween.tween_property(first_run_hint, "modulate:a", 1.0, 0.25)
+	hint_tween.tween_interval(HINT_SHOW_S - 0.65)
+	hint_tween.tween_property(first_run_hint, "modulate:a", 0.0, 0.40)
+	hint_tween.tween_callback(func() -> void: first_run_hint.visible = false)
 
 # Android back button, app focus loss, and desktop window close
 func _notification(what: int) -> void:
@@ -831,7 +886,6 @@ func _notification(what: int) -> void:
 		else:
 			get_tree().quit()
 
-# Raw touch fallback with debounce so taps never miss drawn menu buttons
 func _fire_button(callback: Callable) -> void:
 	var now: int = Time.get_ticks_msec()
 	if now - last_touch_tap_ms < TAP_DEBOUNCE_MS:
@@ -842,11 +896,12 @@ func _fire_button(callback: Callable) -> void:
 
 func _try_menu_tap(pos: Vector2) -> bool:
 	if state == "play":
-		if pause_btn != null and pause_btn.visible and pause_btn.get_global_rect().has_point(pos):
+		if pause_btn != null and pause_btn.visible and pause_btn.get_global_rect().grow(14.0).has_point(pos):
 			_fire_button(_pause_game)
 			return true
 		return false
 
+	# First check explicit buttons on the active card
 	for entry_item: Variant in menu_buttons:
 		var entry: Dictionary = entry_item as Dictionary
 		if String(entry["screen"]) != screen:
@@ -854,6 +909,12 @@ func _try_menu_tap(pos: Vector2) -> bool:
 		var b: Button = entry["button"] as Button
 		if b.visible and b.get_global_rect().has_point(pos):
 			_fire_button(entry["callback"] as Callable)
+			return true
+
+	# Tap anywhere outside Main Menu on the Result screen restarts immediately
+	if screen == "result" and Time.get_ticks_msec() - result_shown_ms > RESULT_GUARD_MS:
+		if result_menu_btn == null or not result_menu_btn.get_global_rect().has_point(pos):
+			_fire_button(_begin_run)
 			return true
 	return false
 
@@ -884,6 +945,9 @@ func _input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				touches[-1] = mb.position
+				if screen == "result" and Time.get_ticks_msec() - result_shown_ms > RESULT_GUARD_MS:
+					if result_menu_btn == null or not result_menu_btn.get_global_rect().has_point(mb.position):
+						_fire_button(_begin_run)
 			else:
 				touches.erase(-1)
 	elif event is InputEventMouseMotion and not has_touch and touches.has(-1):
@@ -920,12 +984,22 @@ func _shake(amount: float) -> void:
 		return
 	shake_strength = maxf(shake_strength, amount)
 
-func _flash(color: Color, peak: float) -> void:
-	if _effects_low() or flash_rect == null:
+# Critical flashes (life loss) still render as a brief tint in Low Effects for playable feedback
+func _flash(color: Color, peak: float, critical: bool = false) -> void:
+	if flash_rect == null:
 		return
-	flash_rect.color = Color(color.r, color.g, color.b, peak)
-	var tw: Tween = create_tween()
-	tw.tween_property(flash_rect, "color:a", 0.0, 0.35)
+	if _effects_low() and not critical:
+		return
+	var use_peak: float = minf(peak, 0.22) if critical and _effects_low() else peak
+	var dur: float = CRITICAL_FLASH_S if critical else FLASH_S
+	flash_rect.color = Color(color.r, color.g, color.b, use_peak)
+	_ease_tween().tween_property(flash_rect, "color:a", 0.0, dur)
+
+func _milestone_flash() -> void:
+	if _effects_low() or milestone_band == null:
+		return
+	milestone_band.color = Color(TEAL.r, TEAL.g, TEAL.b, 0.85)
+	_ease_tween().tween_property(milestone_band, "color:a", 0.0, MILESTONE_BAND_S)
 
 # Main simulation step
 func _physics_process(delta: float) -> void:
@@ -934,13 +1008,21 @@ func _physics_process(delta: float) -> void:
 
 	time_played += delta
 	life_cooldown = maxf(0.0, life_cooldown - delta)
+	near_miss_cooldown = maxf(0.0, near_miss_cooldown - delta)
 	if combo_timer > 0.0:
 		combo_timer = maxf(0.0, combo_timer - delta)
 		if combo_timer <= 0.0:
 			combo = 0
 
+	prev_scroll_speed = current_scroll_speed
 	current_scroll_speed = PinballLogic.speed_for(
 		time_played, obstacles_passed, BASE_SPEED, MAX_SPEED, DRIVER_CAP)
+	var crossed: float = PinballLogic.speed_milestone_crossed(
+		prev_scroll_speed, current_scroll_speed, SPEED_MILESTONES)
+	if crossed > 0.0:
+		_milestone_flash()
+		_play("milestone")
+
 	score += current_scroll_speed * delta * SPEED_SCORE_RATE
 	_update_best(delta)
 
@@ -957,6 +1039,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_check_flippers()
 		_check_bumpers()
+		_check_near_misses()
 		_check_wedge(delta)
 		_check_bar_hit(delta)
 
@@ -968,7 +1051,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	_refresh_hud()
 
-# Track and throttle-save new best score during a run
+# Track best score and ghost best speed, throttled to BEST_SAVE_SECONDS
 func _update_best(delta: float) -> void:
 	var mode: String = String(settings["mode"])
 	var best_map: Dictionary = settings["best"]
@@ -976,10 +1059,13 @@ func _update_best(delta: float) -> void:
 	if now > int(best_map[mode]):
 		best_map[mode] = now
 		best_dirty = true
+	if current_scroll_speed > float(settings["best_speed"]):
+		settings["best_speed"] = current_scroll_speed
+		best_dirty = true
 	if run_start_best > 0 and now > run_start_best and not new_best_shown:
 		new_best_shown = true
-		_popup("NEW BEST!", Vector2(W * 0.5, 520.0), GOLD, 54)
-		_burst(Vector2(W * 0.5, 520.0), GOLD, 18)
+		_popup("NEW BEST!", Vector2(W * 0.5, 520.0), GOLD, 52)
+		_burst(Vector2(W * 0.5, 520.0), GOLD, 16)
 		_flash(GOLD, 0.14)
 		_play("new_best")
 
@@ -998,11 +1084,10 @@ func _keep_ball_on_screen() -> void:
 		GameLog.warning("Ball fell past the floor, replacing it")
 		_respawn_ball()
 
-# Draw pinball table chrome, dot grid, gravity zones, side rails, aprons, warning glow, steer pads
+# Clean playfield: subtle dot grid, gravity zone side strips, rails, aprons, warning glow, steer pads
 func _draw() -> void:
-	# Subtle dot grid background (off in low effects)
 	if not _effects_low():
-		var dot_color: Color = Color(1.0, 1.0, 1.0, 0.045)
+		var dot_color: Color = Color(1.0, 1.0, 1.0, 0.035)
 		var y: float = 40.0
 		while y < H:
 			var x: float = 40.0
@@ -1011,21 +1096,15 @@ func _draw() -> void:
 				x += DOT_GRID_STEP
 			y += DOT_GRID_STEP
 
-	# Subtle table lane lines for depth and pinball framing
-	var lane_color: Color = Color(0.24, 0.34, 0.54, 0.12)
-	draw_line(Vector2(W * 0.25, 0.0), Vector2(W * 0.25, H), lane_color, 2.0)
-	draw_line(Vector2(W * 0.50, 0.0), Vector2(W * 0.50, H), lane_color, 2.0)
-	draw_line(Vector2(W * 0.75, 0.0), Vector2(W * 0.75, H), lane_color, 2.0)
-
-	# Gravity zone background wash & side rail color strips
+	# Gravity zone wash & crisp rail strips
 	for c_item: Variant in chunks:
 		var c: Node2D = c_item as Node2D
 		var g: float = float(c.get_meta("gravity_scale"))
 		var zc: Color = Color(String(ZONE_COLORS.get(g, BAR_COLOR)))
 		if not _effects_low():
-			draw_rect(Rect2(0.0, c.position.y, W, CHUNK_H), Color(zc.r, zc.g, zc.b, 0.035))
-		draw_rect(Rect2(0.0, c.position.y + 4.0, 6.0, CHUNK_H - 8.0), Color(zc.r, zc.g, zc.b, 0.55))
-		draw_rect(Rect2(W - 6.0, c.position.y + 4.0, 6.0, CHUNK_H - 8.0), Color(zc.r, zc.g, zc.b, 0.55))
+			draw_rect(Rect2(0.0, c.position.y, W, CHUNK_H), Color(zc.r, zc.g, zc.b, 0.032))
+		draw_rect(Rect2(0.0, c.position.y + 4.0, 6.0, CHUNK_H - 8.0), Color(zc.r, zc.g, zc.b, 0.6))
+		draw_rect(Rect2(W - 6.0, c.position.y + 4.0, 6.0, CHUNK_H - 8.0), Color(zc.r, zc.g, zc.b, 0.6))
 
 	# Mechanical side rails
 	var rail_bg: Color = Color(TEAL.r, TEAL.g, TEAL.b, 0.22)
@@ -1034,28 +1113,24 @@ func _draw() -> void:
 	draw_line(Vector2(RAIL_W, 0.0), Vector2(RAIL_W, H), Color(TEAL.r, TEAL.g, TEAL.b, 0.45), 2.0)
 	draw_line(Vector2(W - RAIL_W, 0.0), Vector2(W - RAIL_W, H), Color(TEAL.r, TEAL.g, TEAL.b, 0.45), 2.0)
 
-	# Bottom sloped guide aprons matching the physics colliders
+	# Bottom sloped guide aprons
 	var apron_fill: Color = Color("#131a2c")
 	var apron_edge: Color = Color(TEAL.r, TEAL.g, TEAL.b, 0.55)
-	var left_apron: PackedVector2Array = PackedVector2Array([
+	draw_colored_polygon(PackedVector2Array([
 		Vector2(0.0, APRON_TOP_Y),
 		Vector2(APRON_END_X, APRON_END_Y),
 		Vector2(0.0, APRON_END_Y + 26.0),
-	])
-	var right_apron: PackedVector2Array = PackedVector2Array([
+	]), apron_fill)
+	draw_colored_polygon(PackedVector2Array([
 		Vector2(W, APRON_TOP_Y),
 		Vector2(W - APRON_END_X, APRON_END_Y),
 		Vector2(W, APRON_END_Y + 26.0),
-	])
-	draw_colored_polygon(left_apron, apron_fill)
-	draw_colored_polygon(right_apron, apron_fill)
+	]), apron_fill)
 	draw_line(Vector2(0.0, APRON_TOP_Y), Vector2(APRON_END_X, APRON_END_Y), apron_edge, 4.0)
 	draw_line(Vector2(W, APRON_TOP_Y), Vector2(W - APRON_END_X, APRON_END_Y), apron_edge, 4.0)
 
-	# Floor rail line
+	# Floor rail line & top danger hairline
 	draw_line(Vector2(0.0, H - 4.0), Vector2(W, H - 4.0), Color(TEAL.r, TEAL.g, TEAL.b, 0.65), 8.0)
-
-	# Top danger hairline
 	draw_line(Vector2(0.0, 2.0), Vector2(W, 2.0), Color(RED.r, RED.g, RED.b, 0.72), 4.0)
 
 	if state != "play":
@@ -1069,7 +1144,6 @@ func _draw() -> void:
 				var band_h: float = GLOW_HEIGHT * float(i + 1) / 4.0
 				draw_rect(Rect2(0.0, 0.0, W, band_h), Color(GLOW_COLOR, near * 0.13))
 
-	# On-screen steer pads in Buttons mode
 	if String(settings["controls"]) == "buttons":
 		_draw_steer_pad(STEER_LEFT_RECT, true, _held_in(STEER_LEFT_RECT))
 		_draw_steer_pad(STEER_RIGHT_RECT, false, _held_in(STEER_RIGHT_RECT))
@@ -1081,14 +1155,13 @@ func _draw_steer_pad(rect: Rect2, is_left: bool, active: bool) -> void:
 	draw_rect(rect, Color(TEAL.r, TEAL.g, TEAL.b, edge_alpha), false, 3.0)
 	var c: Vector2 = rect.get_center()
 	var dir: float = -1.0 if is_left else 1.0
-	var pts: PackedVector2Array = PackedVector2Array([
+	draw_colored_polygon(PackedVector2Array([
 		c + Vector2(dir * 26.0, 0.0),
 		c + Vector2(-dir * 18.0, -28.0),
 		c + Vector2(-dir * 18.0, 28.0),
-	])
-	draw_colored_polygon(pts, Color(1.0, 1.0, 1.0, 0.65 if active else 0.28))
+	]), Color(1.0, 1.0, 1.0, 0.65 if active else 0.28))
 
-# Steering: phone tilt or on-screen buttons, plus A/D on desktop
+# Single steer input: tilt or Buttons mode, plus A/D on desktop
 func _read_tilt() -> void:
 	var key: float = 0.0
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
@@ -1117,7 +1190,7 @@ func _held_in(rect: Rect2) -> bool:
 			return true
 	return false
 
-# Auto-kick flippers on contact so the player focuses purely on steering
+# Auto-kick flippers on contact (no haptic buzz here; haptics stay on pin & life loss only)
 func _check_flippers() -> void:
 	var hit_dist: float = Ball.RADIUS + Flipper.THICK * 0.5 + 4.0
 	for f: Flipper in [left_flipper, right_flipper]:
@@ -1128,7 +1201,6 @@ func _check_flippers() -> void:
 				f.is_left, FLIPPER_KICK_X, FLIPPER_KICK_Y)
 			ball.trigger_hit_flash()
 			_burst(closest, TEAL, 8)
-			_buzz(18)
 			_play("kick")
 
 # Pop-bumpers launch the ball radially and award bonus points
@@ -1145,13 +1217,36 @@ func _check_bumpers() -> void:
 					ball.trigger_hit_flash()
 					score += BUMPER_POINTS
 					var bmp_accent: Color = bmp.get("accent") as Color
-					_popup("+%d" % int(BUMPER_POINTS), bmp.global_position, bmp_accent, 34)
-					_burst(bmp.global_position, bmp_accent, 10)
-					_shake(3.5)
-					_buzz(15)
+					_popup("+%d" % int(BUMPER_POINTS), bmp.global_position, GOLD, 32)
+					_burst(bmp.global_position, bmp_accent, 9)
+					_shake(3.0)
 					_play("bumper")
 
-# Check whether the ball is stuck moving with a bar
+# Reward tight gap threading with a quick "CLOSE" popup
+func _check_near_misses() -> void:
+	if near_miss_cooldown > 0.0 or _touching_bar():
+		return
+	for c_item: Variant in chunks:
+		var c: Node2D = c_item as Node2D
+		if not c.has_meta("bar_rows"):
+			continue
+		var rows: Array = c.get_meta("bar_rows") as Array
+		for row_item: Variant in rows:
+			var row: Dictionary = row_item as Dictionary
+			if bool(row["checked"]):
+				continue
+			var row_global_y: float = c.position.y + float(row["y"]) + BAR_H * 0.5
+			if absf(ball.position.y - row_global_y) <= 26.0:
+				row["checked"] = true
+				var gx: float = float(row["gap_x"])
+				var gw: float = float(row["gap_w"])
+				if PinballLogic.is_near_miss(ball.position.x, Ball.RADIUS, gx, gw, NEAR_MISS_MARGIN):
+					score += NEAR_MISS_POINTS
+					near_miss_cooldown = NEAR_MISS_COOLDOWN
+					_popup("CLOSE", ball.position + Vector2(0.0, -34.0), GOLD, 30)
+					_play("near")
+					return
+
 func _check_wedge(delta: float) -> void:
 	grace_timer = maxf(0.0, grace_timer - delta)
 	var touching: bool = _touching_bar()
@@ -1162,8 +1257,8 @@ func _check_wedge(delta: float) -> void:
 	if PinballLogic.should_pin(wedge_timer, WEDGE_TIME):
 		ball.attach()
 		GameLog.debug("Pinned at y=%d" % int(ball.position.y))
-		_burst(ball.position, AMBER, 14)
-		_popup("PINNED!", ball.position + Vector2(0.0, -40.0), AMBER, 38)
+		_burst(ball.position, AMBER, 12)
+		_popup("PINNED!", ball.position + Vector2(0.0, -40.0), AMBER, 36)
 		_buzz(30)
 		_play("pin")
 		wedge_timer = 0.0
@@ -1207,9 +1302,9 @@ func _break_free() -> void:
 	ball.trigger_hit_flash()
 	grace_timer = GRACE_TIME
 	break_timer = 0.0
-	_burst(ball.position, TEAL, 10)
-	_popup("BREAK FREE!", ball.position + Vector2(0.0, -34.0), TEAL, 34)
-	_shake(4.0)
+	_burst(ball.position, TEAL, 9)
+	_popup("FREE!", ball.position + Vector2(0.0, -34.0), TEAL, 34)
+	_shake(3.5)
 	_play("break")
 
 func _lose_life() -> void:
@@ -1219,13 +1314,13 @@ func _lose_life() -> void:
 		combo = 0
 		combo_timer = 0.0
 		GameLog.warning("Life lost at y=%d, %d left" % [int(ball.position.y), lives])
-		_burst(ball.position, RED, 24)
-		_flash(RED, 0.28)
-		_shake(14.0)
+		_burst(ball.position, RED, 20)
+		_flash(RED, 0.28, true)
+		_shake(12.0)
 		_buzz(120)
 		if lives <= 0:
 			_play("over")
-			_end_run("GAME OVER")
+			_end_run("RUN OVER")
 			return
 		_play("life")
 	_respawn_ball()
@@ -1237,6 +1332,8 @@ func _end_run(title: String) -> void:
 	var is_new_best: bool = final_score > run_start_best
 	if final_score > int(best_map[mode]):
 		best_map[mode] = final_score
+	if current_scroll_speed > float(settings["best_speed"]):
+		settings["best_speed"] = current_scroll_speed
 	SettingsStore.save_settings(settings)
 	best_dirty = false
 	GameLog.info("Run ended (%s): score %d, mode %s, new best %s" % [
@@ -1246,30 +1343,13 @@ func _end_run(title: String) -> void:
 	left_flipper.reset_state()
 	right_flipper.reset_state()
 
-	result_title_label.text = title
+	result_title_label.text = "NEW BEST!" if is_new_best else title
+	result_title_label.add_theme_color_override("font_color", GOLD if is_new_best else MUTED)
 	result_score_label.text = "%d" % final_score
-	result_badge_label.visible = is_new_best
-	result_best_label.text = "Best (%s): %d" % [mode.capitalize(), int(best_map[mode])]
-	result_meta_label.text = "Time: %ds   |   Max Combo: x%d" % [int(time_played), maxi(1, max_combo)]
+	result_badge_label.visible = false
+	result_best_label.text = "Best (%s) %d" % [mode.capitalize(), int(best_map[mode])]
+	result_meta_label.text = "%ds  ·  Top x%d" % [int(time_played), maxi(1, max_combo)]
 	_show_screen("result")
-
-func _on_play_pressed() -> void:
-	if not bool(settings["tutorial_seen"]):
-		_open_tutorial("play")
-		return
-	_begin_run()
-
-func _open_tutorial(return_to: String) -> void:
-	tutorial_return = return_to
-	_show_screen("tutorial")
-
-func _on_tutorial_done() -> void:
-	settings["tutorial_seen"] = true
-	SettingsStore.save_settings(settings)
-	if tutorial_return == "play":
-		_begin_run()
-	else:
-		_show_screen(tutorial_return)
 
 func _begin_run() -> void:
 	touches.clear()
@@ -1278,9 +1358,11 @@ func _begin_run() -> void:
 	max_lives = HARD_MAX_LIVES if mode == "hard" else SIMPLE_MAX_LIVES
 	lives = max_lives
 	life_cooldown = 0.0
+	near_miss_cooldown = 0.0
 	time_played = 0.0
 	obstacles_passed = 0
 	current_scroll_speed = BASE_SPEED
+	prev_scroll_speed = BASE_SPEED
 	score = 0.0
 	var best_map: Dictionary = settings["best"]
 	run_start_best = int(best_map[mode])
@@ -1300,6 +1382,12 @@ func _begin_run() -> void:
 	_respawn_ball()
 	_refresh_hud()
 	_sync_music()
+
+	# First run: show a brief non-blocking hint instead of a modal tutorial wall
+	if not bool(settings["tutorial_seen"]):
+		settings["tutorial_seen"] = true
+		SettingsStore.save_settings(settings)
+		_show_first_run_hint()
 
 func _pause_game() -> void:
 	if state != "play":
@@ -1354,19 +1442,19 @@ func _burst(pos: Vector2, color: Color, amount: int) -> void:
 	p.amount = amount
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.lifetime = 0.55
+	p.lifetime = 0.45
 	p.spread = 180.0
 	p.gravity = Vector2.ZERO
 	p.initial_velocity_min = 120.0
-	p.initial_velocity_max = 280.0
-	p.scale_amount_min = 3.5
-	p.scale_amount_max = 6.5
+	p.initial_velocity_max = 260.0
+	p.scale_amount_min = 3.0
+	p.scale_amount_max = 6.0
 	p.color = color
 	add_child(p)
 	p.emitting = true
-	get_tree().create_timer(0.9).timeout.connect(p.queue_free)
+	get_tree().create_timer(0.75).timeout.connect(p.queue_free)
 
-func _popup(text: String, pos: Vector2, color: Color, size: int = 34) -> void:
+func _popup(text: String, pos: Vector2, color: Color, size: int = 32) -> void:
 	if _effects_low():
 		return
 	var l: Label = Label.new()
@@ -1383,10 +1471,10 @@ func _popup(text: String, pos: Vector2, color: Color, size: int = 34) -> void:
 		l.add_theme_font_override("font", font_bold)
 	hud_layer.add_child(l)
 
-	var tw: Tween = create_tween()
+	var tw: Tween = _ease_tween()
 	tw.set_parallel(true)
-	tw.tween_property(l, "position:y", l.position.y - 90.0, 0.9)
-	tw.tween_property(l, "modulate:a", 0.0, 0.9)
+	tw.tween_property(l, "position:y", l.position.y - 78.0, POPUP_S)
+	tw.tween_property(l, "modulate:a", 0.0, POPUP_S)
 	tw.set_parallel(false)
 	tw.tween_callback(l.queue_free)
 
@@ -1492,7 +1580,6 @@ func _gravity_at_ball() -> float:
 		zones.append({"y": c.position.y, "g": c.get_meta("gravity_scale")})
 	return PinballLogic.gravity_at(ball.position.y, zones, CHUNK_H, DEFAULT_GRAVITY)
 
-# Collect any star the ball touches; stop immediately if a black star ends the run
 func _collect_stars() -> void:
 	for c_item: Variant in chunks:
 		var c: Node2D = c_item as Node2D
@@ -1517,8 +1604,8 @@ func _collect_star(star: Star) -> void:
 		combo = 0
 		combo_timer = 0.0
 		GameLog.info("Black star hit, -%d score" % int(STAR_BLACK))
-		_popup("-%d" % int(STAR_BLACK), pos, RED, 40)
-		_burst(pos, RED, 16)
+		_popup("-%d" % int(STAR_BLACK), pos, RED, 38)
+		_burst(pos, RED, 14)
 		_shake(8.0)
 		_lose_life()
 		return
@@ -1526,11 +1613,11 @@ func _collect_star(star: Star) -> void:
 	if kind == "clear":
 		if lives < max_lives:
 			lives += 1
-			_popup("+1 LIFE", pos, GREEN, 42)
+			_popup("+1 LIFE", pos, GREEN, 40)
 		else:
 			score += STAR_CLEAR_BONUS
-			_popup("+%d" % int(STAR_CLEAR_BONUS), pos, GREEN, 40)
-		_burst(pos, GREEN, 16)
+			_popup("+%d" % int(STAR_CLEAR_BONUS), pos, GREEN, 38)
+		_burst(pos, GREEN, 14)
 		_flash(GREEN, 0.16)
 		_play("extra_life")
 		return
@@ -1541,11 +1628,10 @@ func _collect_star(star: Star) -> void:
 	var gain: float = STAR_GOLD if kind == "gold" else STAR_WHITE
 	score += gain
 	var star_color: Color = Star.COLORS.get(kind, Color.WHITE) as Color
-	_popup("+%d" % int(gain), pos, star_color, 38 if kind == "gold" else 34)
-	_burst(pos, star_color, 12 if kind == "gold" else 9)
-	_play("star")
+	_popup("+%d" % int(gain), pos, star_color, 36 if kind == "gold" else 32)
+	_burst(pos, star_color, 10 if kind == "gold" else 8)
+	_play("star", PinballLogic.combo_pitch(combo))
 
-# Weights: 5% clear (extra life), 15% black (hazard), 25% gold, 55% white
 func _pick_star_kind() -> String:
 	var roll: float = randf()
 	if roll < 0.05:
@@ -1563,7 +1649,7 @@ func _add_star(chunk: Node2D, pos: Vector2) -> void:
 	chunk.add_child(s)
 
 func _refresh_hud() -> void:
-	if hud_panel == null or state != "play":
+	if hud_root == null or state != "play":
 		return
 	var mode: String = String(settings["mode"])
 	var best_map: Dictionary = settings["best"]
@@ -1571,30 +1657,38 @@ func _refresh_hud() -> void:
 	var shown: int = int(score)
 
 	score_label.text = "%d" % shown
-	best_hud_label.text = "Best %d" % best
+	best_hud_label.text = "BEST %d" % best
 	new_badge_label.visible = (run_start_best > 0 and shown > run_start_best)
 
-	# Visual life dots (accessible text fallback included)
+	# Minimal life dots top-right
 	var dots: String = ""
 	for i in range(max_lives):
 		dots += "● " if i < lives else "○ "
 	lives_label.text = dots.strip_edges()
 
-	var z_name: String = PinballLogic.zone_name(active_gravity)
-	zone_label.text = z_name
-	zone_label.add_theme_color_override(
-		"font_color", Color(String(ZONE_COLORS.get(active_gravity, BAR_COLOR))))
-
-	# Smooth speed meter fill from teal -> amber -> red
+	# Teal speed bar + gold ghost marker at best speed reached
 	var ratio: float = PinballLogic.speed_ratio(current_scroll_speed, BASE_SPEED, MAX_SPEED)
-	speed_fill.size.x = 316.0 * ratio
-	speed_fill.color = TEAL.lerp(AMBER, ratio * 2.0) if ratio < 0.5 else AMBER.lerp(RED, (ratio - 0.5) * 2.0)
+	speed_fill.size.x = SPEED_BAR_W * ratio
+	speed_fill.color = TEAL
+	var best_spd: float = float(settings["best_speed"])
+	var ghost_ratio: float = PinballLogic.speed_ratio(best_spd, BASE_SPEED, MAX_SPEED)
+	speed_ghost_mark.visible = ghost_ratio > 0.02
+	speed_ghost_mark.position.x = clampf(SPEED_BAR_W * ghost_ratio - 1.5, 0.0, SPEED_BAR_W - 3.0)
 
-	# Dynamic status stack
+	# Dynamic status stack (combo color escalates with tier)
 	var show_combo: bool = combo >= 2
 	combo_label.visible = show_combo
 	if show_combo:
 		combo_label.text = "COMBO x%d" % combo
+		var tier: int = PinballLogic.combo_tier(combo)
+		var combo_col: Color = TEXT
+		if tier == 2:
+			combo_col = TEAL
+		elif tier == 3:
+			combo_col = GOLD
+		elif tier >= 4:
+			combo_col = AMBER
+		combo_label.add_theme_color_override("font_color", combo_col)
 
 	if ball.attached:
 		var window: float = PinballLogic.escape_window(ball.position.y, current_scroll_speed)
@@ -1639,7 +1733,6 @@ func _make_walls() -> void:
 	floor_body.physics_material_override = floor_mat
 	add_child(floor_body)
 
-	# Sloped guide aprons funnel the ball cleanly onto the flippers
 	_make_apron(Vector2(8.0, APRON_TOP_Y), Vector2(APRON_END_X, APRON_END_Y))
 	_make_apron(Vector2(W - 8.0, APRON_TOP_Y), Vector2(W - APRON_END_X, APRON_END_Y))
 
@@ -1671,6 +1764,7 @@ func _spawn_chunk(y: float) -> void:
 	var bar_color: Color = Color(String(ZONE_COLORS.get(g, BAR_COLOR)))
 
 	chunk_bars.clear()
+	chunk_rows.clear()
 	var band_h: float = CHUNK_H / 3.0
 	for band in range(3):
 		if randf() < 0.8:
@@ -1678,6 +1772,8 @@ func _spawn_chunk(y: float) -> void:
 			var gap_w: float = randf_range(GAP_MIN, GAP_MAX)
 			var gap_x: float = randf_range(26.0, W - gap_w - 26.0)
 			_add_bar(chunk, row_y, gap_x, gap_w, bar_color)
+			chunk_rows.append({"y": row_y, "gap_x": gap_x, "gap_w": gap_w, "checked": false})
+	chunk.set_meta("bar_rows", chunk_rows.duplicate(true))
 
 	_place_bumper(chunk, bar_color)
 	_place_stars(chunk)
